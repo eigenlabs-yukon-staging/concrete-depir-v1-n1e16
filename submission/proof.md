@@ -1,8 +1,12 @@
-# Starter submission: finite differences with 4 KiB records
+# Finite differences with 4 KiB records and paired-block reconstruction
 
 > Written against `rules.md` revision 6.4, sections 2 to 8. The
 > scheme is Henzinger–Ragavan's two-server finite-difference construction with odd degree, one 4 KiB record per
-> evaluation point. Every cost below is exact for the circuits described. `costs.py` evaluates the cost theorem
+> evaluation point, exactly as in the starter submission, except for the client's reconstruction circuit (§4.4):
+> the two blocks that the two servers return for the same set `E` are XORed together **before** they are masked by
+> the common predicate `π_E`, so each pair of blocks costs one mask instead of two. This lowers `G_R` from
+> `… + w·(4·V(m, r) − 3) + …` to `… + w·(3·V(m, r) − 2) + …` (about 25% fewer client gates) and changes no
+> other quantity: storage, reads, server gates, preprocessing and messages are identical to the starter's. Every cost below is exact for the circuits described. `costs.py` evaluates the cost theorem
 > (§5) and lists the 31 native points (§6).
 
 Notation. `w = 32768` (one block). `C(a, b)` is a binomial coefficient, zero when `b < 0` or `b > a`.
@@ -28,7 +32,7 @@ privacy, whose circuits have, for each server `j ∈ {1, 2}`,
 and, for the client,
 
     G_Q = Q(m, D),
-    G_R = Σ_{s=2..r} C(m, s) + w·(4·V(m, r) − 3) + 3·(w − 1),
+    G_R = Σ_{s=2..r} C(m, s) + w·(3·V(m, r) − 2) + 3·(w − 1),
 
 where
 
@@ -38,7 +42,7 @@ and `Q(m, D)` is the number of gates of the query circuit of §4.3, an integer c
 Hence the scored costs are
 
     W = w·V(m, r) + m,      S = w·2^m,      C = m + w·V(m, r),
-    L = Q(m, D) + Σ_{s=2..r} C(m, s) + w·(4·V(m, r) − 3) + 3·(w − 1),
+    L = Q(m, D) + Σ_{s=2..r} C(m, s) + w·(3·V(m, r) − 2) + 3·(w − 1),
     P = w·2^m + w·Z(m, D),
 
 with error bounds ε_c = ε_p = 0 (perfect).
@@ -65,8 +69,12 @@ each `D`-subset `T ⊆ [m]`, and defines the homogeneous multilinear polynomial
 then lexicographically), it reads block `int(q_j ⊕ 1_E)` and sends it. The answer is these `V(m, r)` blocks in
 order, `w·V(m, r)` bits.
 
-**Reconstruction.** For every listed `E`, the client forms the predicate `π_E = [E ⊆ S]`. It XORs, bitwise over the
-`w` positions, all blocks (from both servers) whose `E` has `π_E = 1`, and outputs bit `c` of the result.
+**Reconstruction.** For every listed `E`, the client forms the predicate `π_E = [E ⊆ S]`. For every listed `E` it
+XORs, bitwise over the `w` positions, the block `A_E` that server 1 returned for `E` with the block `B_E` that server 2
+returned for `E`, giving `X_E = A_E ⊕ B_E`. It then XORs, bitwise, all `X_E` with `π_E = 1` (by masking each
+`X_E`, `E ≠ ∅`, with `π_E` and XORing all of them into `X_∅`), and outputs bit `c` of the result. Because the two
+blocks of a pair share the predicate `π_E`, this is the same XOR of all blocks (from both servers) whose `E` has
+`π_E = 1` as in the starter, computed with one mask per pair instead of one per block.
 
 ## 2. Correctness
 
@@ -372,17 +380,63 @@ including all six `10^9`/`10^{16}`/`10^{24}` launch points; 205 to 239 deduplica
 per case, +143,832 output-wire checks → 2,058,814,168 total in ~8–11 s); **no** §8.5 branch coverage is claimed
 from `REGIME_CASES`.
 
-### 4.4 Reconstruction: `G_R`
+### 4.4 Reconstruction: `G_R` (paired-block reconstruction)
 
-- **Predicates.** `π_∅ = 1`, and `π_{{p}} = v_p` is a wire. For `|E| ≥ 2`, `π_E = π_{E \ {max E}} ∧ v_{max E}`
-  is one AND: `Σ_{s=2..r} C(m, s)` gates.
-- **Accumulation.** There are `N = 2·V(m, r)` blocks, `V(m, r)` from each server. For every block except the two
-  with `E = ∅`, AND each of its `w` bits with `π_E`: `w·(N − 2)` gates. XOR the `N` masked blocks bitwise:
-  `w·(N − 1)` gates. Together that is `w·(2N − 3) = w·(4·V(m, r) − 3)`.
-- **Selection.** Output bit `c` with a tree of `w − 1` two-way multiplexers `a ⊕ (sel ∧ (a ⊕ b))`, 3 gates each,
-  on the 15 wires of `c`: `3·(w − 1)`.
+The reconstruction circuit takes the client state (`v = 1_S` on `m` wires and the copy number `c` on the 15 wires
+`i mod w`) and the two answers. Server 1's answer is the list of blocks `A_E` and server 2's the list of blocks
+`B_E`, `E` ranging over the `V(m, r)` sets with `|E| ≤ r` in the public order of §1; `A_E[b]` and `B_E[b]` are bit
+`b ∈ [w]` of these blocks. The circuit is:
 
-No gate here has a constant input, and all input pairs differ, so the total is exact.
+- **Predicates.** `π_∅ = 1` (a constant), and `π_{{p}} = v_p` is a wire. For `|E| ≥ 2`,
+  `π_E = π_{E \ {max E}} ∧ v_{max E}` is one AND: `Σ_{s=2..r} C(m, s)` gates (zero gates when `r = 1`).
+- **Pairing.** For every `E` and every `b ∈ [w]`, `X_E[b] = A_E[b] ⊕ B_E[b]`: `w·V(m, r)` gates.
+- **Masking.** For every `E ≠ ∅` and every `b`, `Y_E[b] = π_E ∧ X_E[b]`: `w·(V(m, r) − 1)` gates. (For `E = ∅` the
+  mask is the constant 1 and `Y_∅ = X_∅` is a wire.)
+- **Accumulation.** For every `b`, `acc[b] = Y_{E_1}[b] ⊕ Y_{E_2}[b] ⊕ … ⊕ Y_{E_V}[b]` as a chain of
+  `V(m, r) − 1` two-input XORs in the public order (`E_1 = ∅`): `w·(V(m, r) − 1)` gates.
+- **Selection.** Output bit `acc[c]` with a tree of `w − 1` two-way multiplexers `a ⊕ (sel ∧ (a ⊕ b))`, 3 gates each:
+  level `j = 0, …, 14` halves the vector, entry `t` of level `j + 1` being `MUX(c_j, entry 2t, entry 2t + 1)` of
+  level `j`: `3·(w − 1)` gates.
+
+Total:
+
+    G_R = Σ_{s=2..r} C(m, s) + w·V(m, r) + 2·w·(V(m, r) − 1) + 3·(w − 1)
+        = Σ_{s=2..r} C(m, s) + w·(3·V(m, r) − 2) + 3·(w − 1).
+
+**Exactness.** No gate above has a constant input (the only constant, `π_∅ = 1`, is never fed to a gate), every
+gate has two distinct inputs that are neither equal nor complementary, and no two gates have the same input pair and
+function (pairing gates read distinct answer wires; masking gates read distinct `X_E[b]`; predicate gates differ in
+their `E`; accumulation and multiplexer gates read distinct intermediate wires), so the builder of §4.3 folds and
+merges nothing and the count is exact. `costs.py` builds this circuit gate by gate (`build_reconstruct`) and asserts
+that its size equals the closed form `GR_formula` on small cases (below).
+
+**Correctness of the reconstruction.** By construction `acc = ⊕_{E : π_E = 1} (A_E ⊕ B_E)`, which is the XOR of all
+blocks of both servers whose `E` satisfies `E ⊆ S`, i.e. by Lemma 2 exactly `⊕_{U ⊆ S} f(z ⊕ 1_U)` (as a `w`-bit
+vector of the `w` copies), and by Lemma 1 bit `c` of it is `a^c_S = x_i`. The multiplexer tree outputs `acc[c]`.
+
+**No padding in the reconstruction (§5 kind 3).** Fix a gate and a position `b`. Take the index with copy number
+`c = b`; along the path from `Y_E[b]` through the XOR chain and the multiplexer tree the output is
+`Y_E[b] ⊕ (terms not depending on Y_E[b])` (the chain is XOR-linear and the tree passes leaf `c` through
+unchanged), so any change of `Y_E[b]` (or of `X_∅[b]`) changes the output. With a database consisting of a single
+1 at coefficient `a^b_T` (`|T| = D`, chosen with `T ∩ S ≠ ∅`), the mask `z = 1_T ⊕ 1_E` makes
+`A_E[b] = f_b(1_T) = 1` and `B_E[b] = f_b(1_T ⊕ 1_S) = [T ∩ S = ∅] = 0`, and the mask `z = 1_T ⊕ 1_{S △ E}` swaps
+the roles (`B_E[b] = f_b(1_T) = 1`, `A_E[b] = f_b(1_T ⊕ 1_S) = 0`); the zero database gives `(0, 0)`. Hence the pair `(A_E[b], B_E[b])` takes the values `(0,0)`, `(1,0)` and `(0,1)`, which rules out replacing
+a pairing XOR by `0, 1, a, ¬a, b` or `¬b`; the pair `(π_E, X_E[b])` takes `(0,1)`, `(1,0)` and `(1,1)` (choose `S`
+with or without `E ⊆ S`), which rules out replacing a masking AND likewise; accumulation and multiplexer gates are
+on XOR/selection paths whose value reaches the output. In addition, `costs.single_gate_scan` mechanically tries
+every replacement `{0, 1, a, ¬a, b, ¬b}` of every gate of the built reconstruction circuit at
+`(m, D, w) ∈ {(6, 3, 2), (6, 3, 4), (7, 3, 4), (8, 3, 2)}` over all indices, all masks `z` and four databases
+(three pseudo-random, one all-ones), and finds no gate whose replacement leaves the output unchanged on every
+checked execution (this includes the predicate ANDs, whose removal would be the only non-local case).
+
+**End-to-end protocol test.** `costs.protocol_small_test()` (run inside the `small_case_test` initial run)
+simulates the whole protocol at `(m, D, w) ∈ {(6, 3, 2), (6, 3, 4), (7, 3, 4), (8, 3, 8), (10, 5, 2), (11, 5, 2)}`
+with a reduced block width `w` (the scheme and every formula above are written for general power-of-two `w`, and the
+listed points use `w = 32768`): the preprocessing tables, the queries `q_1 = z` and `q_2 = z ⊕ 1_S`, both servers'
+answers (the `V(m, r)` blocks read at `q_j ⊕ 1_E` in public order), and the gate-level reconstruction circuit
+`build_reconstruct`. It asserts that the circuit has exactly `GR_formula(m, D, w)` gates and that it outputs `x_i`
+for every index `i ∈ [w·C(m, D)]`, every mask `z ∈ {0, 1}^m`, and four databases per case (about 10.3 million
+executions in total), then runs the single-gate scan above.
 
 ## 5. The cost theorem
 
@@ -414,8 +468,11 @@ fewest `W` within `16n` at `10^9`. `(74, 25)` at `n0 ≈ 1.15·10^24` gives the 
 - **Source.** The protocol is Henzinger and Ragavan, *Two-Server Private Information Retrieval in Sublinear Time and
   Quasilinear Space* (EUROCRYPT 2026; ePrint 2025/2008): Construction 3.1 / Fig. 3 with Theorem 3.8 for odd `D`,
   binary field, truth-table storage, with `w` copies sharing one query as in the authors' record implementation.
-- **What is new here.** The block layout (one 4 KiB record per evaluation point), the explicit circuits and their
-  exact gate counts, and the parameter choices. No new mathematical claim is made.
-- **Known improvements, deliberately not claimed.** A cheaper client (about 25% fewer reconstruction gates in the
-  project's cube lane), shared heterogeneous Hasse tables (the wy lane, 21–24% fewer `W` within `16n` from `10^12`),
-  and answering with a basis of the ball values. These are left to solvers.
+- **What is new here.** Relative to the starter submission (same protocol, layout, query, answer and
+  preprocessing circuits, same 31 parameter pairs), the reconstruction circuit pairs the two servers' blocks for the
+  same `E` before masking (§4.4), since both are selected by the same predicate `π_E = [E ⊆ S]`. This saves
+  `w·(V(m, r) − 1)` gates in `G_R` per point (about 25%), so every listed point has identical `W, S, C, P` and a
+  strictly smaller `L` than the corresponding starter point. The block layout, the explicit circuits and their exact
+  gate counts, and the parameter choices follow the starter. No new mathematical claim beyond this circuit is made.
+- **Not claimed here.** Shared heterogeneous Hasse tables and answering with a basis of the ball values (mentioned
+  by the starter) are not used.

@@ -1,4 +1,4 @@
-"""Cost script of the starter submission: finite differences with 4 KiB records (rules.md revision 6.4).
+"""Cost script: finite differences with 4 KiB records and paired-block reconstruction (rules.md revision 6.4).
 
 Standard library only, exact integers, deterministic. It evaluates exactly the expressions of the cost theorem in
 proof.md (§5) and lists the native points of the submission. G_Q is a procedure-defined count (rules §3, §8): the
@@ -12,7 +12,7 @@ Parameters: m (number of variables), D (odd degree, 3 <= D <= m/2), k = w = 3276
       S = w 2^m,  R = B = V(m, r),  U = w V(m, r),  GA = m,  GP = w Z(m, D),  Cq = m,  Ca = w V(m, r)
     client:
       GQ = Q(m, D)                                       (index unranking plus m XORs, §4.3; counted by build_query)
-      GR = sum_{s=2..r} C(m, s) + w (4 V(m, r) - 3) + 3 (w - 1)
+      GR = sum_{s=2..r} C(m, s) + w (3 V(m, r) - 2) + 3 (w - 1)   (paired-block reconstruction, §4.4)
     errors: perfect correctness, perfect privacy.
 """
 from itertools import combinations
@@ -806,6 +806,181 @@ def small_case_test(cases=SMALL_CASES, regime_cases=None, verbose=False):
             checked += 2 * m
     return checked
 
+# ----------------------------------------------------------------------------- reconstruction (§4.4)
+def GR_formula(m, D, w=W):
+    """Closed form of the reconstruction gates of proof.md §4.4 (paired-block reconstruction)."""
+    r = (D - 1) // 2
+    v = V(m, r)
+    return sum(comb(m, s) for s in range(2, r + 1)) + w * (3 * v - 2) + 3 * (w - 1)
+
+
+def ball_sets(m, r):
+    """The sets E of [m] with |E| <= r in the fixed public order of proof.md §1 (by size, then lexicographic)."""
+    return [E for s in range(r + 1) for E in combinations(range(m), s)]
+
+
+def build_reconstruct(m, D, w=W):
+    """The reconstruction circuit of proof.md §4.4, built gate by gate (cross-check of the closed form GR).
+    Inputs: v (m wires), c (log2 w wires, LSB first), then for every E in ball order the w bits of server 1's
+    block for E, then the same for server 2. Output: one wire (the retrieved bit)."""
+    assert w >= 2 and w & (w - 1) == 0
+    r = (D - 1) // 2
+    cw = w.bit_length() - 1
+    c = Circuit()
+    v = [c.input() for _ in range(m)]
+    cbits = [c.input() for _ in range(cw)]
+    Es = ball_sets(m, r)
+    A = {E: [c.input() for _ in range(w)] for E in Es}
+    B = {E: [c.input() for _ in range(w)] for E in Es}
+    # predicates pi_E = pi_{E minus max E} AND v_{max E}; pi_{} = 1, pi_{p} = v_p
+    pi = {(): ONE}
+    for E in Es:
+        if len(E) == 1:
+            pi[E] = v[E[0]]
+        elif len(E) >= 2:
+            pi[E] = c.AND(pi[E[:-1]], v[E[-1]])
+    acc = None
+    for E in Es:
+        X = [c.XOR(a, b) for a, b in zip(A[E], B[E])]            # pair the two servers' blocks for E
+        Y = X if E == () else [c.AND(pi[E], x) for x in X]       # one mask per pair
+        acc = Y if acc is None else [c.XOR(a, y) for a, y in zip(acc, Y)]
+    # select bit c: multiplexer tree, level j halves the vector using bit j of c
+    cur = acc
+    for j in range(cw):
+        cur = [c.MUX(cbits[j], cur[2 * t], cur[2 * t + 1]) for t in range(len(cur) // 2)]
+    return c, v, cbits, A, B, cur[0]
+
+
+def fd_eval(coeffs, m, D, y):
+    """f(y) = XOR over D-subsets T of [m] with T subset of y of coeffs[T]; y given as a bit mask."""
+    out = 0
+    for T, a in coeffs.items():
+        if a and all((y >> p) & 1 for p in T):
+            out ^= 1
+    return out
+
+
+def protocol_small_test(cases=((6, 3, 2), (6, 3, 4), (7, 3, 4), (8, 3, 8), (10, 5, 2), (11, 5, 2)), trials=3,
+                        scan_cases=((6, 3, 2), (6, 3, 4), (7, 3, 4), (8, 3, 2))):
+    """End-to-end simulation of the whole protocol at small parameters with a small block width w:
+    preprocessing (truth tables of the w polynomials), query (v = 1_S, q1 = z, q2 = z XOR v), answers (the
+    V(m, r) blocks of each server, read at q_j XOR 1_E), and the gate-level reconstruction circuit of §4.4.
+    Checks (1) the built reconstruction circuit has exactly GR_formula(m, D, w) gates feeding its output, and
+    (2) the output equals x_i for every index i of [w C(m, D)] and every mask z, on several pseudo-random
+    databases plus the all-ones database, and (3) for the cases in `scan_cases`, that no gate of the built
+    reconstruction circuit can be replaced by 0, 1, a, NOT a, b or NOT b (a, b its inputs) without changing the
+    output on some checked execution (single_gate_scan, rules §5 kind 3).
+    Returns the number of (database, index, mask) executions checked."""
+    checked = 0
+    scanned = 0
+    h = 0x243F6A8885A308D3
+    for m, D, w in list(cases) + [cs for cs in scan_cases if cs not in cases]:
+        scan = (m, D, w) in scan_cases
+        scan_cols = None
+        r = (D - 1) // 2
+        c, v_w, c_w, A_w, B_w, out = build_reconstruct(m, D, w)
+        assert c.size([out]) == GR_formula(m, D, w), ("GR count", m, D, w, c.size([out]), GR_formula(m, D, w))
+        subsets = colex_subsets(m, D)
+        n0 = w * len(subsets)
+        Es = ball_sets(m, r)
+        for trial in range(trials + 1):
+            x = []
+            for _ in range(n0):
+                h = (h * 6364136223846793005 + 1442695040888963407) & ((1 << 64) - 1)
+                x.append(1 if trial == trials else (h >> 33) & 1)
+            # preprocessing: block int(y) holds f_0(y) .. f_{w-1}(y)
+            table = []
+            for y in range(1 << m):
+                blk = [fd_eval({T: x[w * rk + cc] for rk, T in enumerate(subsets)}, m, D, y) for cc in range(w)]
+                table.append(blk)
+            nz = 1 << m
+            full = (1 << nz) - 1
+            # shifted[off][b]: bit z of the integer is bit b of block int(z XOR off), for every mask z
+            shifted = [[sum(table[z ^ off][b] << z for z in range(nz)) for b in range(w)] for off in range(nz)]
+            exec_cols = None
+            for i in range(n0):
+                cc, rk = i % w, i // w
+                S = subsets[rk]
+                vmask = sum(1 << p for p in S)
+                # bit-slice over all masks z
+                cols = []
+                for p in range(m):
+                    cols.append(full if (vmask >> p) & 1 else 0)
+                for j in range(len(c_w)):
+                    cols.append(full if (cc >> j) & 1 else 0)
+                for srv in (0, 1):
+                    for E in Es:
+                        em = sum(1 << p for p in E)
+                        cols.extend(shifted[em if srv == 0 else em ^ vmask])
+                outs, _ = evaluate_sliced(c, cols, [out])
+                assert outs[0] == (full if x[i] else 0), ("recon", m, D, w, i)
+                checked += nz
+                if scan:
+                    exec_cols = cols if exec_cols is None else [(e << nz) | cc_ for e, cc_ in zip(exec_cols, cols)]
+            if scan:
+                scan_cols = exec_cols if scan_cols is None else [(e << (nz * n0)) | cc_ for e, cc_ in zip(scan_cols, exec_cols)]
+        if scan:
+            removable = single_gate_scan(c, scan_cols, out)
+            assert removable == [], ("removable reconstruction gates", m, D, w, removable[:5])
+            scanned += 1
+    return checked
+
+
+def single_gate_scan(c, columns, out):
+    """Single-gate replacement scan of a built circuit over the executions given bit-sliced in `columns`: for every
+    gate feeding `out`, try replacing it by 0, 1, a, NOT a, b, NOT b (a, b its inputs; for a NOT gate, 0, 1, a) and
+    report every gate for which the output is unchanged on all given executions (none should be)."""
+    count = max(col.bit_length() for col in columns)
+    mask = (1 << count) - 1
+    nodes = c.nodes
+    base = {ZERO: 0, ONE: mask}
+    for wire, col in zip(c.inputs, columns):
+        base[wire] = col
+    order = []
+    for i, nd in enumerate(nodes):
+        if nd[0] == "g":
+            base[i] = _slice(nd[1], base[nd[2]], base[nd[3]], mask)
+            order.append(i)
+        elif nd[0] == "not":
+            base[i] = ~base[nd[1]] & mask
+            order.append(i)
+    seen, stack = set(), [out]
+    while stack:
+        u = stack.pop()
+        if u < 0 or u in seen:
+            continue
+        seen.add(u)
+        nd = nodes[u]
+        if nd[0] == "g":
+            stack += [nd[2], nd[3]]
+        elif nd[0] == "not":
+            stack.append(nd[1])
+    removable = []
+    for g in order:
+        if g not in seen:
+            continue
+        nd = nodes[g]
+        ins = [nd[2], nd[3]] if nd[0] == "g" else [nd[1]]
+        cands = [0, mask]
+        for u in ins:
+            cands += [base[u], ~base[u] & mask] if nd[0] == "g" else [base[u]]
+        for repl in cands:
+            val = dict(base)
+            val[g] = repl
+            for i in order:
+                if i <= g:
+                    continue
+                ndi = nodes[i]
+                if ndi[0] == "g":
+                    val[i] = _slice(ndi[1], val[ndi[2]], val[ndi[3]], mask)
+                else:
+                    val[i] = ~val[ndi[1]] & mask
+            if val[out] == base[out]:
+                removable.append((g, nd))
+                break
+    return removable
+
+
 # ----------------------------------------------------------------------------- the cost theorem (§5)
 def point(m, D, w=W):
     if D % 2 == 0 or D < 3 or 2 * D > m:
@@ -813,7 +988,7 @@ def point(m, D, w=W):
     r = (D - 1) // 2
     v = V(m, r)
     server = dict(S=w * 2 ** m, R=v, B=v, U=w * v, GA=m, GP=w * Z(m, D), Cq=m, Ca=w * v)
-    GR = sum(comb(m, s) for s in range(2, r + 1)) + w * (4 * v - 3) + 3 * (w - 1)
+    GR = GR_formula(m, D, w)
     return dict(family="finite-differences", variant="fd-table-4KiB", params=dict(m=m, D=D, k=w),
                 source_stated=True, n0=w * comb(m, D), servers=[dict(server), dict(server)],
                 GQ=Q(m, D), GR=GR, kc="perfect", kp="perfect")
@@ -845,7 +1020,8 @@ def _yukon_entrypoint():
     mode = req.get("mode")
     if mode == "small_case_test":
         checked = small_case_test()
-        out = {"mode": "small_case_test", "passed": True, "checked": checked}
+        proto = protocol_small_test()
+        out = {"mode": "small_case_test", "passed": True, "checked": checked, "protocol_executions_checked": proto}
         bcr = globals().get("branch_coverage_report")
         if callable(bcr):
             rows = bcr()
