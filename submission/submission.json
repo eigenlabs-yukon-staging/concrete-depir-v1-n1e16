@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "title": "Starter: Finite-difference two-server PIR (4 KiB records) at n = 10^16",
+  "title": "Finite-difference two-server PIR (4 KiB records, paired-block reconstruction) with nominated direct sums: W = 8.14e12 within S <= 16n at n = 10^16",
   "claims": [
     {
-      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py.",
+      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies, paired-block reconstruction: the two servers' blocks for the same set E are XORed before masking by the common predicate pi_E) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py; G_R = sum_{s=2..r} C(m,s) + w(3V(m,r) - 2) + 3(w - 1). The nominated direct sums of proof.md section 6.1 (rules section 5.3) at n = 10^16 have the exact costs computed by the protected checker from these native points.",
       "evidence": [
         "proof.md",
         "costs.py"
@@ -15,58 +15,111 @@
         "kind": "theorem",
         "data": {
           "family": "finite-differences",
-          "variant": "fd-table-4KiB",
+          "variant": "fd-table-4KiB-paired-recon-nominated-sums",
           "params": "integer m, odd integer D, 3 <= D <= m/2, k = 32768",
-          "costs_sha256": "200dd6a9032225ddcfc536803858e793dc9aa6f5ea5b6c5fcd628e9ea6b87b70",
-          "headline_point": {
-            "id": "m46D13",
-            "n0": "3334675850526720",
-            "s1": [
-              "2305843009213693952",
-              "10917020",
-              "10917020",
-              "357728911360",
-              "46",
-              "29908005695056805888",
-              "46",
-              "357728911360"
-            ],
-            "s2": [
-              "2305843009213693952",
-              "10917020",
-              "10917020",
-              "357728911360",
-              "46",
-              "29908005695056805888",
-              "46",
-              "357728911360"
-            ],
-            "gq": "17295",
-            "gr": "1430926562410",
-            "kc": "p",
-            "kp": "p"
-          },
+          "costs_sha256": "8eb84b377e857cde6f125a2557e523e756ad77704594a1af7e87d4567f744778",
+          "headline_points": [
+            {
+              "id": "m41D17",
+              "n0": "4967120255385600",
+              "s1": [
+                "72057594037927936",
+                "123388763",
+                "123388763",
+                "4043202985984",
+                "41",
+                "1011288306107416576",
+                "41",
+                "4043202985984"
+              ],
+              "s2": [
+                "72057594037927936",
+                "123388763",
+                "123388763",
+                "4043202985984",
+                "41",
+                "1011288306107416576",
+                "41",
+                "4043202985984"
+              ],
+              "gq": "16197",
+              "gr": "12129732379438",
+              "kc": "p",
+              "kp": "p"
+            },
+            {
+              "id": "m37D11",
+              "n0": "28016382836736",
+              "s1": [
+                "4503599627370496",
+                "510416",
+                "510416",
+                "16725311488",
+                "37",
+                "49042370644934656",
+                "37",
+                "16725311488"
+              ],
+              "s2": [
+                "4503599627370496",
+                "510416",
+                "510416",
+                "16725311488",
+                "37",
+                "49042370644934656",
+                "37",
+                "16725311488"
+              ],
+              "gq": "9419",
+              "gr": "50176477607",
+              "kc": "p",
+              "kp": "p"
+            }
+          ],
           "conversion": {
-            "kind": "copies",
-            "x": "m46D13",
-            "y": "",
-            "a": "1",
-            "b": "1"
+            "kind": "direct_sum",
+            "x": "m41D17",
+            "y": "m37D11",
+            "a": "2",
+            "b": "3"
           },
           "exact_scores": {
-            "W": "1073186734218",
-            "S": "6917529027641081856",
-            "C": "1073186734126",
-            "L": "4292779704850",
-            "P": "96641546112811499520"
-          }
+            "W": "8136581906625",
+            "S": "157625986957967360",
+            "C": "8136581906510",
+            "L": "24409994218413",
+            "P": "2327329711107604480"
+          },
+          "nominations": [
+            {
+              "n": "10000000000000000",
+              "X": "m41D17",
+              "a": "2",
+              "Y": "m37D11",
+              "b": "3"
+            },
+            {
+              "n": "10000000000000000",
+              "X": "m43D15",
+              "a": "2",
+              "Y": "m40D11",
+              "b": "1"
+            },
+            {
+              "n": "10000000000000000",
+              "X": "m41D17",
+              "a": "2",
+              "Y": "m36D13",
+              "b": "1"
+            }
+          ]
         }
       }
     },
     {
-      "statement": "Server work W = 1073186734218 at n = 10^16 (copies of m46D13).",
+      "statement": "Server work W = 8136581906625 at n = 10^16 (nominated direct sum: 2 copies of m41D17 and 3 copies of m37D11; storage budget sigma = 16).",
       "score": {
-        "numerator": "1073186734218",
+        "numerator": "8136581906625",
         "denominator": "1"
       },
       "evidence": [
@@ -75,9 +128,9 @@
       ]
     },
     {
-      "statement": "Per-server storage S = 6917529027641081856 bits at n = 10^16 (copies of m46D13).",
+      "statement": "Per-server storage S = 157625986957967360 bits at n = 10^16 (nominated direct sum: 2 copies of m41D17 and 3 copies of m37D11; storage budget sigma = 16).",
       "score": {
-        "numerator": "6917529027641081856",
+        "numerator": "157625986957967360",
         "denominator": "1"
       },
       "evidence": [
@@ -86,9 +139,9 @@
       ]
     },
     {
-      "statement": "Per-server communication C = 1073186734126 bits at n = 10^16 (copies of m46D13).",
+      "statement": "Per-server communication C = 8136581906510 bits at n = 10^16 (nominated direct sum: 2 copies of m41D17 and 3 copies of m37D11; storage budget sigma = 16).",
       "score": {
-        "numerator": "1073186734126",
+        "numerator": "8136581906510",
         "denominator": "1"
       },
       "evidence": [
@@ -97,9 +150,9 @@
       ]
     },
     {
-      "statement": "Client work L = 4292779704850 gates at n = 10^16 (copies of m46D13).",
+      "statement": "Client work L = 24409994218413 gates at n = 10^16 (nominated direct sum: 2 copies of m41D17 and 3 copies of m37D11; storage budget sigma = 16).",
       "score": {
-        "numerator": "4292779704850",
+        "numerator": "24409994218413",
         "denominator": "1"
       },
       "evidence": [
@@ -108,9 +161,9 @@
       ]
     },
     {
-      "statement": "Preprocessing P = 96641546112811499520 units at n = 10^16 (copies of m46D13).",
+      "statement": "Preprocessing P = 2327329711107604480 units at n = 10^16 (nominated direct sum: 2 copies of m41D17 and 3 copies of m37D11; storage budget sigma = 16).",
       "score": {
-        "numerator": "96641546112811499520",
+        "numerator": "2327329711107604480",
         "denominator": "1"
       },
       "evidence": [
@@ -123,7 +176,7 @@
     {
       "id": "run_costs",
       "source": "costs.py",
-      "purpose": "Run starter small_case_test() and emit declared native points in the Docker sandbox.",
+      "purpose": "Run small_case_test() (query-circuit exhaustive test, invariant check, branch coverage, end-to-end protocol simulation with the gate-level reconstruction circuit and its single-gate scan) and emit declared native points in the Docker sandbox; the size run also emits the three nominated direct sums at n = 10^16.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -166,47 +219,75 @@
         "k": 16,
         "pts": [
           {
-            "id": "m46D13",
-            "n0": "3334675850526720",
+            "id": "m41D17",
+            "n0": "4967120255385600",
             "s1": [
-              "2305843009213693952",
-              "10917020",
-              "10917020",
-              "357728911360",
-              "46",
-              "29908005695056805888",
-              "46",
-              "357728911360"
+              "72057594037927936",
+              "123388763",
+              "123388763",
+              "4043202985984",
+              "41",
+              "1011288306107416576",
+              "41",
+              "4043202985984"
             ],
             "s2": [
-              "2305843009213693952",
-              "10917020",
-              "10917020",
-              "357728911360",
-              "46",
-              "29908005695056805888",
-              "46",
-              "357728911360"
+              "72057594037927936",
+              "123388763",
+              "123388763",
+              "4043202985984",
+              "41",
+              "1011288306107416576",
+              "41",
+              "4043202985984"
             ],
-            "gq": "17295",
-            "gr": "1430926562410",
+            "gq": "16197",
+            "gr": "12129732379438",
+            "kc": "p",
+            "kp": "p"
+          },
+          {
+            "id": "m37D11",
+            "n0": "28016382836736",
+            "s1": [
+              "4503599627370496",
+              "510416",
+              "510416",
+              "16725311488",
+              "37",
+              "49042370644934656",
+              "37",
+              "16725311488"
+            ],
+            "s2": [
+              "4503599627370496",
+              "510416",
+              "510416",
+              "16725311488",
+              "37",
+              "49042370644934656",
+              "37",
+              "16725311488"
+            ],
+            "gq": "9419",
+            "gr": "50176477607",
             "kc": "p",
             "kp": "p"
           }
         ],
         "conversion": {
-          "kind": "copies",
-          "x": "m46D13",
-          "y": "",
-          "a": "1",
-          "b": "1"
+          "kind": "direct_sum",
+          "x": "m41D17",
+          "y": "m37D11",
+          "a": "2",
+          "b": "3"
         },
         "claimed_scores": {
-          "W": "1073186734218",
-          "S": "6917529027641081856",
-          "C": "1073186734126",
-          "L": "4292779704850",
-          "P": "96641546112811499520"
+          "W": "8136581906625",
+          "S": "157625986957967360",
+          "C": "8136581906510",
+          "L": "24409994218413",
+          "P": "2327329711107604480"
         }
       }
     }
