@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "title": "Starter: Finite-difference two-server PIR (4 KiB records) at n = 10^16",
+  "title": "Transversal tiles with binary suffixes at n = 10^16",
   "claims": [
     {
-      "statement": "For every odd D with 3 <= D <= m/2, the two-server finite-difference scheme of proof.md (one 4 KiB record per evaluation point, w = 32768 copies) is perfectly correct and perfectly private, and its per-server quantities and client gate counts match proof.md section 0 and costs.py.",
+      "statement": "Only for h=14,a=59,e=9,b=30208,d=1,poly=529,w=32768,layout=whole,n0=10033843004243968 the protocol in proof.md is perfectly correct and perfectly private for each single server, with exactly the costs in costs.py.",
       "evidence": [
         "proof.md",
         "costs.py"
@@ -14,59 +14,59 @@
         "size": "1e16",
         "kind": "theorem",
         "data": {
-          "family": "finite-differences",
-          "variant": "fd-table-4KiB",
-          "params": "integer m, odd integer D, 3 <= D <= m/2, k = 32768",
-          "costs_sha256": "200dd6a9032225ddcfc536803858e793dc9aa6f5ea5b6c5fcd628e9ea6b87b70",
+          "family": "group-tiles",
+          "variant": "group-tiles-16",
+          "params": "h=14,a=59,e=9,b=30208,d=1,poly=529,w=32768,layout=whole,n0=10033843004243968",
+          "costs_sha256": "43a00a8e0a4a485071ed7a7a5fe96085c3e1c39e7438eb59ef6abeee44dd7e7d",
           "headline_point": {
-            "id": "m46D13",
-            "n0": "3334675850526720",
+            "id": "group-tiles-16",
+            "n0": "10033843004243968",
             "s1": [
-              "2305843009213693952",
-              "10917020",
-              "10917020",
-              "357728911360",
-              "46",
-              "29908005695056805888",
-              "46",
-              "357728911360"
+              "6368793560543654912",
+              "11862802432",
+              "11862802432",
+              "385917038624768",
+              "385917038201856",
+              "6251841503826018304",
+              "422912",
+              "422912"
             ],
             "s2": [
-              "2305843009213693952",
-              "10917020",
-              "10917020",
-              "357728911360",
-              "46",
-              "29908005695056805888",
-              "46",
-              "357728911360"
+              "6368793560543654912",
+              "11862802432",
+              "11862802432",
+              "385917038624768",
+              "385917038201856",
+              "6251841503826018304",
+              "422912",
+              "422912"
             ],
-            "gq": "17295",
-            "gr": "1430926562410",
+            "gq": "2184035",
+            "gr": "1268735",
             "kc": "p",
             "kp": "p"
           },
           "conversion": {
-            "kind": "copies",
-            "x": "m46D13",
+            "kind": "pad",
+            "x": "group-tiles-16",
             "y": "",
             "a": "1",
             "b": "1"
           },
           "exact_scores": {
-            "W": "1073186734218",
-            "S": "6917529027641081856",
-            "C": "1073186734126",
-            "L": "4292779704850",
-            "P": "96641546112811499520"
+            "S": "6368793560543654912",
+            "P": "12620635064369673216",
+            "W": "774637348293632",
+            "C": "845824",
+            "L": "3452770"
           }
         }
       }
     },
     {
-      "statement": "Server work W = 1073186734218 at n = 10^16 (copies of m46D13).",
+      "statement": "W = 774637348293632 at n = 10^16 using the pad conversion for group-tiles-16.",
       "score": {
-        "numerator": "1073186734218",
+        "numerator": "774637348293632",
         "denominator": "1"
       },
       "evidence": [
@@ -75,9 +75,9 @@
       ]
     },
     {
-      "statement": "Per-server storage S = 6917529027641081856 bits at n = 10^16 (copies of m46D13).",
+      "statement": "S = 6368793560543654912 at n = 10^16 using the pad conversion for group-tiles-16.",
       "score": {
-        "numerator": "6917529027641081856",
+        "numerator": "6368793560543654912",
         "denominator": "1"
       },
       "evidence": [
@@ -86,9 +86,9 @@
       ]
     },
     {
-      "statement": "Per-server communication C = 1073186734126 bits at n = 10^16 (copies of m46D13).",
+      "statement": "C = 845824 at n = 10^16 using the pad conversion for group-tiles-16.",
       "score": {
-        "numerator": "1073186734126",
+        "numerator": "845824",
         "denominator": "1"
       },
       "evidence": [
@@ -97,9 +97,9 @@
       ]
     },
     {
-      "statement": "Client work L = 4292779704850 gates at n = 10^16 (copies of m46D13).",
+      "statement": "L = 3452770 at n = 10^16 using the pad conversion for group-tiles-16.",
       "score": {
-        "numerator": "4292779704850",
+        "numerator": "3452770",
         "denominator": "1"
       },
       "evidence": [
@@ -108,9 +108,9 @@
       ]
     },
     {
-      "statement": "Preprocessing P = 96641546112811499520 units at n = 10^16 (copies of m46D13).",
+      "statement": "P = 12620635064369673216 at n = 10^16 using the pad conversion for group-tiles-16.",
       "score": {
-        "numerator": "96641546112811499520",
+        "numerator": "12620635064369673216",
         "denominator": "1"
       },
       "evidence": [
@@ -123,7 +123,7 @@
     {
       "id": "run_costs",
       "source": "costs.py",
-      "purpose": "Run starter small_case_test() and emit declared native points in the Docker sandbox.",
+      "purpose": "Test rank and setup circuits, scan native rank gates and emit exact costs for the declared tuple.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -166,47 +166,47 @@
         "k": 16,
         "pts": [
           {
-            "id": "m46D13",
-            "n0": "3334675850526720",
+            "id": "group-tiles-16",
+            "n0": "10033843004243968",
             "s1": [
-              "2305843009213693952",
-              "10917020",
-              "10917020",
-              "357728911360",
-              "46",
-              "29908005695056805888",
-              "46",
-              "357728911360"
+              "6368793560543654912",
+              "11862802432",
+              "11862802432",
+              "385917038624768",
+              "385917038201856",
+              "6251841503826018304",
+              "422912",
+              "422912"
             ],
             "s2": [
-              "2305843009213693952",
-              "10917020",
-              "10917020",
-              "357728911360",
-              "46",
-              "29908005695056805888",
-              "46",
-              "357728911360"
+              "6368793560543654912",
+              "11862802432",
+              "11862802432",
+              "385917038624768",
+              "385917038201856",
+              "6251841503826018304",
+              "422912",
+              "422912"
             ],
-            "gq": "17295",
-            "gr": "1430926562410",
+            "gq": "2184035",
+            "gr": "1268735",
             "kc": "p",
             "kp": "p"
           }
         ],
         "conversion": {
-          "kind": "copies",
-          "x": "m46D13",
+          "kind": "pad",
+          "x": "group-tiles-16",
           "y": "",
           "a": "1",
           "b": "1"
         },
         "claimed_scores": {
-          "W": "1073186734218",
-          "S": "6917529027641081856",
-          "C": "1073186734126",
-          "L": "4292779704850",
-          "P": "96641546112811499520"
+          "S": "6368793560543654912",
+          "P": "12620635064369673216",
+          "W": "774637348293632",
+          "C": "845824",
+          "L": "3452770"
         }
       }
     }
